@@ -2622,6 +2622,27 @@ static inline bool atbm_ieee80211_suspend(struct ieee80211_local *local)
 	return false;
 }
 
+#if ATBM_KCFG_GEQ(6,7,0)
+/* 6.7 dropped wdev->mtx: the wiphy mutex covers the interface now */
+static inline void sdata_lock(struct ieee80211_sub_if_data *sdata)
+{
+	wiphy_lock(sdata->wdev.wiphy);
+}
+
+static inline void sdata_unlock(struct ieee80211_sub_if_data *sdata)
+{
+	wiphy_unlock(sdata->wdev.wiphy);
+}
+
+#define sdata_dereference(p, sdata) \
+	rcu_dereference_protected(p, lockdep_is_held(&sdata->wdev.wiphy->mtx))
+
+static inline void
+sdata_assert_lock(struct ieee80211_sub_if_data *sdata)
+{
+	lockdep_assert_held(&sdata->wdev.wiphy->mtx);
+}
+#else
 static inline void sdata_lock(struct ieee80211_sub_if_data *sdata)
 	__acquires(&sdata->wdev.mtx)
 {
@@ -2644,6 +2665,7 @@ sdata_assert_lock(struct ieee80211_sub_if_data *sdata)
 {
 	lockdep_assert_held(&sdata->wdev.mtx);
 }
+#endif
 
 /* tx handling */
 void ieee80211_clear_tx_pending(struct ieee80211_local *local);

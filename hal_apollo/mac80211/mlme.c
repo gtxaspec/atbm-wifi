@@ -22,7 +22,11 @@
 #include <linux/slab.h>
 #include <linux/export.h>
 #include <net/atbm_mac80211.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #include <net/sch_generic.h>
 #include <linux/kthread.h>
 
@@ -246,7 +250,12 @@ static void ieee80211_sdata_mgd_lock(struct ieee80211_sub_if_data *sdata,void *c
     struct ieee80211_if_managed* ifmgd = &sdata->u.mgd;
 
     if(cookie == NULL){
+#if ATBM_KCFG_GEQ(6, 7, 0)
+        /* 6.7 dropped wdev->mtx: the wiphy mutex covers the MLME state */
+        wiphy_lock(sdata->wdev.wiphy);
+#else
         mutex_lock(&sdata->wdev.mtx);
+#endif
     }
     
     mutex_lock(&ifmgd->mtx);
@@ -258,7 +267,11 @@ static void ieee80211_sdata_mgd_unlock(struct ieee80211_sub_if_data *sdata,void 
     mutex_unlock(&ifmgd->mtx);
 
     if(cookie == NULL){
+#if ATBM_KCFG_GEQ(6, 7, 0)
+        wiphy_unlock(sdata->wdev.wiphy);
+#else
         mutex_unlock(&sdata->wdev.mtx);
+#endif
     }
 }
 /* utils */
@@ -3632,7 +3645,11 @@ static void ieee80211_mgd_assoc_rx_resp(struct ieee80211_sub_if_data *sdata,stru
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 	
 	struct ieee80211_if_managed *ifmgd = &sdata->u.mgd;
+#if ATBM_KCFG_GEQ(6, 7, 0)
+	struct cfg80211_rx_assoc_resp_data resp = {
+#else
 	struct cfg80211_rx_assoc_resp resp = {
+#endif
 		.uapsd_queues = -1,
 	};
 	resp.links[0].bss = bss;
