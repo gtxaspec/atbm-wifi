@@ -28,7 +28,8 @@
 #include "ieee80211_i.h"
 #include "wep.h"
 
-#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0)) && !IS_REACHABLE(CONFIG_CRYPTO_LIB_ARC4)
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0))
+#if !IS_REACHABLE(CONFIG_CRYPTO_LIB_ARC4)
 /*
  * The kernel builds its arc4 library only for users that select it, the
  * kernel's own mac80211 among them; without that, carry a local RC4.
@@ -75,6 +76,7 @@ static void atbm_arc4_crypt(struct arc4_ctx *ctx, u8 *out, const u8 *in,
 }
 #define arc4_setkey atbm_arc4_setkey
 #define arc4_crypt atbm_arc4_crypt
+#endif
 #endif
 
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 4, 0))
