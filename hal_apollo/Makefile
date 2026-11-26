@@ -190,7 +190,14 @@ endif
 # atbm_{oceanus,cronus}_set_tx_power and
 # atbm_set_txpwr_by_atbm_txpwer_dcxo_cfg_file. The wext API itself is present
 # whenever WEXT_CORE is, so define the macro the driver expects.
+# From 6.0 on the driver's own ATBM_WEXT stands in for it: a kernel built
+# without CONFIG_WIRELESS_EXT lays out struct net_device without the wext
+# members, and defining the kernel symbol here shifts every later field.
+ifeq ($(shell [ "$(VERSION)" -ge 6 ] 2>/dev/null && echo y),y)
+ccflags-y += -DATBM_WEXT
+else
 ccflags-y += -DCONFIG_WIRELESS_EXT
+endif
 
 ATBM_BUILD_TIME = $(shell date "+%Y-%m-%d_%H:%M:%S")
 ccflags-y += -DCONFIG_ATBM_BUILD_TIME=\"$(ATBM_BUILD_TIME)\"

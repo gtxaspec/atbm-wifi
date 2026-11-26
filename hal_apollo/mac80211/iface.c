@@ -17,7 +17,7 @@
 #include <linux/rtnetlink.h>
 #include <net/atbm_mac80211.h>
 #include <net/ieee80211_radiotap.h>
-#ifdef CONFIG_WIRELESS_EXT 
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 #include <net/iw_handler.h>
 #endif
 #include <net/arp.h>
@@ -3006,7 +3006,7 @@ static void ieee80211_assign_perm_addr(struct ieee80211_local *local,
 
 	mutex_unlock(&local->iflist_mtx);
 }
-#ifdef CONFIG_WIRELESS_EXT
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 extern struct iw_handler_def atbm_handlers_def;
 #endif
 int ieee80211_if_add(struct ieee80211_local *local, const char *name,
@@ -3064,11 +3064,7 @@ int ieee80211_if_add(struct ieee80211_local *local, const char *name,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
 	eth_hw_addr_set(ndev, ndev->perm_addr);
 #else
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
-	dev_addr_set(ndev, ndev->perm_addr);
-#else
 	memcpy(ndev->dev_addr, ndev->perm_addr, ETH_ALEN);
-#endif
 #endif
 	SET_NETDEV_DEV(ndev, wiphy_dev(local->hw.wiphy));
 

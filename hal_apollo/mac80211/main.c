@@ -22,7 +22,7 @@
 #include <linux/inetdevice.h>
 #include <net/net_namespace.h>
 #include <net/cfg80211.h>
-#ifdef CONFIG_WIRELESS_EXT
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 #include <net/iw_handler.h>
 #endif
 #ifdef IPV6_FILTERING
@@ -2047,7 +2047,7 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
 			    "Failed to initialize rate control algorithm\n");
 		goto fail_rate;
 	}
-#ifdef CONFIG_WIRELESS_EXT
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 	register_wext_common(local);
 #endif
 	/* add one default STA interface if supported */

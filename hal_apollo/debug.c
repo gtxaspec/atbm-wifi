@@ -28,7 +28,7 @@
 
 //#define DBG_EVENT_LOG
 #include "dbg_event.h"
-#ifdef CONFIG_WIRELESS_EXT
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 extern unsigned int atbm_get_tx_power(void);
 #endif
 extern int atbm_wifi_run_status_get(void);
@@ -137,7 +137,7 @@ int atbm_ht_show_info(P_VDEBUG_SEQFILE seq, void *v)
 	struct atbm_common *hw_priv = VDEBUG_PRIV(seq);
 
 	VDEBUG_PUTS(seq,   "tx power info: \n");
-#ifdef CONFIG_WIRELESS_EXT
+#if defined(CONFIG_WIRELESS_EXT) || defined(ATBM_WEXT)
 	txpower = atbm_get_tx_power();
 #endif
 	if(txpower & BIT(0))
