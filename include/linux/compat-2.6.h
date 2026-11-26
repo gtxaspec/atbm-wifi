@@ -127,4 +127,5 @@ typedef struct {
 #include <linux/compat-3.5.h>
 #include <linux/compat-3.8.h>
 #include <linux/compat-3.10.h>
+#include <linux/compat-7.4.h>
 #endif /* LINUX_26_COMPAT_H */
