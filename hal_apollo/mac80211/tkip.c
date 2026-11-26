@@ -11,7 +11,11 @@
 #include <linux/types.h>
 #include <linux/netdevice.h>
 #include <linux/export.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 
 #include <net/atbm_mac80211.h>
 #include "driver-ops.h"
