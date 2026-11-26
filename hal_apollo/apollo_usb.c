@@ -3792,13 +3792,20 @@ static int atbm_usb_platform_probe(struct platform_device *pdev)
 #endif
 	return 0;
 }
+/* 6.11 made the platform remove callback return void */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
+static void atbm_usb_platform_remove(struct platform_device *pdev)
+#else
 static int atbm_usb_platform_remove(struct platform_device *pdev)
+#endif
 {
 #ifdef CONFIG_PM_SLEEP
 	atbm_printk_exit("%s\n",__func__);
 	unregister_pm_notifier(&atbm_usb_pm_nb);
 #endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0))
 	return 0;
+#endif
 }
 
 static struct platform_driver atbm_usb_platform_driver = {
