@@ -24,7 +24,11 @@
 #include <linux/if_ether.h>
 #include <linux/etherdevice.h>
 #include <asm/byteorder.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #define ETH_ALEN	6
 
 /*

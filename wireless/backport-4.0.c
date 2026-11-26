@@ -16,7 +16,11 @@
 #include <linux/export.h>
 #include <linux/trace_seq.h>
 #include <linux/ftrace_event.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #if LINUX_VERSION_IS_LESS(4,4,0)
 
 /**

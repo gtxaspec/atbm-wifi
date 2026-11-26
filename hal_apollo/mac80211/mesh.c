@@ -9,7 +9,11 @@
  */
 
 #include <linux/slab.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #include "ieee80211_i.h"
 #include "mesh.h"
 
