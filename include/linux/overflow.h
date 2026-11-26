@@ -1,4 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0 OR MIT */
+#include <linux/version.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,18,0))
+/* the kernel's own is newer (size_mul and friends): use it */
+#include_next <linux/overflow.h>
+#else
 #ifndef __LINUX_OVERFLOW_H
 #define __LINUX_OVERFLOW_H
 
@@ -347,3 +352,4 @@ static inline __must_check size_t __ab_c_size(size_t a, size_t b, size_t c)
 		    sizeof(*(p)->member) + __must_be_array((p)->member))
 
 #endif /* __LINUX_OVERFLOW_H */
+#endif
