@@ -18,7 +18,11 @@
 #define __RADIOTAP_H
 
 #include <linux/kernel.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 
 /**
  * struct ieee82011_radiotap_header - base radiotap header

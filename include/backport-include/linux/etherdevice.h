@@ -6,7 +6,11 @@
  * newer kernels include this already and some
  * users rely on getting this indirectly
  */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #ifndef ETH_ALEN
 #define ETH_ALEN 6
 #endif  //ETH_ALEN
