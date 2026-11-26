@@ -893,7 +893,12 @@ static int atbm_detect_card(const struct atbm_platform_data *pdata)
 		goto platform_dev_err;
 	}
 	
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,4,0))
+	/* released with the platform device below */
+	mmc = devm_mmc_alloc_host(&sdio_platform_dev->dev, 0);
+#else
 	mmc = mmc_alloc_host(0, &sdio_platform_dev->dev);
+#endif
 	
 	if (!mmc){
 		status = -ENOMEM;
@@ -927,7 +932,9 @@ static int atbm_detect_card(const struct atbm_platform_data *pdata)
 			break;
 		}
 	}
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7,4,0))
 	mmc_free_host(mmc);
+#endif
 exit:
 	if(sdio_platform_dev)
 		platform_device_unregister(sdio_platform_dev);

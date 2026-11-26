@@ -4116,7 +4116,11 @@ int atbm_ioctl_add(void)
 	atbm_info.my_cdev->owner = THIS_MODULE;
 	cdev_add(atbm_info.my_cdev, atbm_info.devid, 1);
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0))
+	atbm_info.my_class = class_create("atbm_ioctl_class");
+#else
 	atbm_info.my_class = class_create(THIS_MODULE, "atbm_ioctl_class");
+#endif
 	atbm_info.my_device = device_create(atbm_info.my_class, NULL, atbm_info.devid, NULL, "atbm_ioctl");
 
 #ifdef BLUEDROID
