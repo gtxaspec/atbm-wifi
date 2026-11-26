@@ -486,9 +486,13 @@ static int ieee80211_do_open(struct net_device *dev, bool coming_up)
 	 * this interface, if it has the special null one.
 	 */
 	if (is_zero_ether_addr(dev->dev_addr)) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
+		dev_addr_set(dev, local->hw.wiphy->perm_addr);
+#else
 		memcpy(dev->dev_addr,
 		       local->hw.wiphy->perm_addr,
 		       ETH_ALEN);
+#endif
 		memcpy(dev->perm_addr, dev->dev_addr, ETH_ALEN);
 
 		if (!is_valid_ether_addr(dev->dev_addr)) {
@@ -2530,7 +2534,11 @@ int ieee80211_if_add(struct ieee80211_local *local, const char *name,
 		goto fail;
 
 	ieee80211_assign_perm_addr(local, ndev, type);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
+	dev_addr_set(ndev, ndev->perm_addr);
+#else
 	memcpy(ndev->dev_addr, ndev->perm_addr, ETH_ALEN);
+#endif
 	SET_NETDEV_DEV(ndev, wiphy_dev(local->hw.wiphy));
 
 	/* don't use IEEE80211_DEV_TO_SUB_IF because it checks too much */

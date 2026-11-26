@@ -43,6 +43,28 @@ int cfg80211_altmtest_reply(struct wiphy *wiphy,
 	return 0;
 }
 //EXPORT_SYMBOL(cfg80211_altmtest_reply);
+/* 6.1 gave the key ops a link id, 7.1 the wireless_dev, 7.4 a key type */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+#define ATBM_KEY_OP_ARGS	struct wireless_dev *wdev, int link_id, u8 key_idx, enum nl80211_key_type key_type
+#define ATBM_KEY_OP_LOCALS	struct net_device *dev = wdev->netdev; bool pairwise = key_type == NL80211_KEYTYPE_PAIRWISE;
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+#define ATBM_KEY_OP_ARGS	struct wireless_dev *wdev, int link_id, u8 key_idx, bool pairwise
+#define ATBM_KEY_OP_LOCALS	struct net_device *dev = wdev->netdev;
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+#define ATBM_KEY_OP_ARGS	struct net_device *dev, int link_id, u8 key_idx, bool pairwise
+#define ATBM_KEY_OP_LOCALS
+#else
+#define ATBM_KEY_OP_ARGS	struct net_device *dev, u8 key_idx, bool pairwise
+#define ATBM_KEY_OP_LOCALS
+#endif
+/* 7.1 hands the station ops the wireless_dev */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+#define ATBM_STA_OP_DEV	struct wireless_dev *wdev
+#define ATBM_STA_OP_LOCALS	struct net_device *dev = wdev->netdev;
+#else
+#define ATBM_STA_OP_DEV	struct net_device *dev
+#define ATBM_STA_OP_LOCALS
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,6,0))
 static struct wireless_dev *
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,38)) || defined(COMPAT_KERNEL_RELEASE)
@@ -219,10 +241,10 @@ int atbm_change_iface_to_monitor(struct net_device *dev)
 #endif
 }
 
-static int ieee80211_add_key(struct wiphy *wiphy, struct net_device *dev,
-			     u8 key_idx, bool pairwise, const u8 *mac_addr,
+static int ieee80211_add_key(struct wiphy *wiphy, ATBM_KEY_OP_ARGS, const u8 *mac_addr,
 			     struct key_params *params)
 {
+	ATBM_KEY_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct sta_info *sta = NULL;
 	struct ieee80211_key *key;
@@ -282,9 +304,9 @@ static int ieee80211_add_key(struct wiphy *wiphy, struct net_device *dev,
 	return err;
 }
 
-static int ieee80211_del_key(struct wiphy *wiphy, struct net_device *dev,
-			     u8 key_idx, bool pairwise, const u8 *mac_addr)
+static int ieee80211_del_key(struct wiphy *wiphy, ATBM_KEY_OP_ARGS, const u8 *mac_addr)
 {
+	ATBM_KEY_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct ieee80211_local *local = sdata->local;
 	struct sta_info *sta;
@@ -323,12 +345,12 @@ static int ieee80211_del_key(struct wiphy *wiphy, struct net_device *dev,
 	return ret;
 }
 
-static int ieee80211_get_key(struct wiphy *wiphy, struct net_device *dev,
-			     u8 key_idx, bool pairwise, const u8 *mac_addr,
+static int ieee80211_get_key(struct wiphy *wiphy, ATBM_KEY_OP_ARGS, const u8 *mac_addr,
 			     void *cookie,
 			     void (*callback)(void *cookie,
 					      struct key_params *params))
 {
+	ATBM_KEY_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata;
 	struct sta_info *sta = NULL;
 	u8 seq[6] = {0};
@@ -418,6 +440,9 @@ static int ieee80211_get_key(struct wiphy *wiphy, struct net_device *dev,
 
 static int ieee80211_config_default_key(struct wiphy *wiphy,
 					struct net_device *dev,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+					int link_id,
+#endif
 					u8 key_idx, bool uni,
 					bool multi)
 {
@@ -429,9 +454,19 @@ static int ieee80211_config_default_key(struct wiphy *wiphy,
 }
 
 static int ieee80211_config_default_mgmt_key(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+					     struct wireless_dev *wdev,
+#else
 					     struct net_device *dev,
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+					     int link_id,
+#endif
 					     u8 key_idx)
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+	struct net_device *dev = wdev->netdev;
+#endif
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	ieee80211_set_default_mgmt_key(sdata, key_idx);
@@ -584,9 +619,10 @@ static void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo)
 }
 
 
-static int ieee80211_dump_station(struct wiphy *wiphy, struct net_device *dev,
+static int ieee80211_dump_station(struct wiphy *wiphy, ATBM_STA_OP_DEV,
 				 int idx, u8 *mac, struct station_info *sinfo)
 {
+	ATBM_STA_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct sta_info *sta;
 	int ret = -ENOENT;
@@ -604,7 +640,7 @@ static int ieee80211_dump_station(struct wiphy *wiphy, struct net_device *dev,
 
 	return ret;
 }
-static int ieee80211_get_station(struct wiphy *wiphy, struct net_device *dev,
+static int ieee80211_get_station(struct wiphy *wiphy, ATBM_STA_OP_DEV,
 				 #if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
 				 u8 *mac,
 				 #else
@@ -612,6 +648,7 @@ static int ieee80211_get_station(struct wiphy *wiphy, struct net_device *dev,
 				 #endif
 				 struct station_info *sinfo)
 {
+	ATBM_STA_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct sta_info *sta;
 	int ret = -ENOENT;
@@ -1088,10 +1125,18 @@ static int ieee80211_start_ap(struct wiphy *wiphy, struct net_device *dev,
 #endif
 	return ieee80211_add_beacon(wiphy,dev,&params);	
 }
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0))
+static  int ieee80211_change_beacon(struct wiphy *wiphy, struct net_device *dev,
+									   struct cfg80211_ap_update *update)
+#else
 static  int ieee80211_change_beacon(struct wiphy *wiphy, struct net_device *dev,
 									   struct cfg80211_beacon_data *info)
+#endif
 {
 	struct beacon_parameters params;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0))
+	struct cfg80211_beacon_data *info = &update->beacon;
+#endif
 	memset(&params,0,sizeof(struct beacon_parameters));
 	BEACON_PARAMS_CPY(params,info);
 
@@ -1282,11 +1327,16 @@ static void sta_apply_parameters(struct ieee80211_local *local,
 	if (params->listen_interval >= 0)
 		sta->listen_interval = params->listen_interval;
 
-	if (params->supported_rates) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0))
+#define params_link(p)	(&(p)->link_sta_params)
+#else
+#define params_link(p)	(p)
+#endif
+	if (params_link(params)->supported_rates) {
 		rates = 0;
 
-		for (i = 0; i < params->supported_rates_len; i++) {
-			int rate = (params->supported_rates[i] & 0x7f) * 5;
+		for (i = 0; i < params_link(params)->supported_rates_len; i++) {
+			int rate = (params_link(params)->supported_rates[i] & 0x7f) * 5;
 			for (j = 0; j < sband->n_bitrates; j++) {
 				if (sband->bitrates[j].bitrate == rate)
 					rates |= BIT(j);
@@ -1295,9 +1345,9 @@ static void sta_apply_parameters(struct ieee80211_local *local,
 		sta->sta.supp_rates[chan_state->oper_channel->band] = rates;
 	}
 
-	if (params->ht_capa){
+	if (params_link(params)->ht_capa){
 		ieee80211_ht_cap_ie_to_sta_ht_cap(sband,
-						  params->ht_capa,
+						  params_link(params)->ht_capa,
 						  &sta->sta.ht_cap);
 		ieee80211_ht_cap_to_sta_channel_type(sta);
 	}
@@ -1335,7 +1385,7 @@ static void sta_apply_parameters(struct ieee80211_local *local,
 #endif
 }
 
-static int ieee80211_add_station(struct wiphy *wiphy, struct net_device *dev,
+static int ieee80211_add_station(struct wiphy *wiphy, ATBM_STA_OP_DEV,
 				#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
 				u8 *mac,
 				#else
@@ -1343,6 +1393,7 @@ static int ieee80211_add_station(struct wiphy *wiphy, struct net_device *dev,
 				#endif 
 				struct station_parameters *params)
 {
+	ATBM_STA_OP_LOCALS
 #ifndef ATBM_AP_SME
 	struct ieee80211_local *local = wiphy_priv(wiphy);
 	struct sta_info *sta;
@@ -1401,7 +1452,7 @@ static int ieee80211_add_station(struct wiphy *wiphy, struct net_device *dev,
 	return 0;
 }
 
-static int ieee80211_del_station(struct wiphy *wiphy, struct net_device *dev,
+static int ieee80211_del_station(struct wiphy *wiphy, ATBM_STA_OP_DEV,
 				#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 18, 31))
 				u8 *mac
 				#elif (LINUX_VERSION_CODE < KERNEL_VERSION(3, 19, 0))
@@ -1411,6 +1462,7 @@ static int ieee80211_del_station(struct wiphy *wiphy, struct net_device *dev,
 				#endif
 				)
 {
+	ATBM_STA_OP_LOCALS
 #ifndef ATBM_AP_SME
 	struct ieee80211_local *local = wiphy_priv(wiphy);
 #endif
@@ -1462,7 +1514,7 @@ static int ieee80211_del_station(struct wiphy *wiphy, struct net_device *dev,
 }
 
 static int ieee80211_change_station(struct wiphy *wiphy,
-				    struct net_device *dev,
+				    ATBM_STA_OP_DEV,
 				    #if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 18, 31))
 					u8 *mac,
 					#else
@@ -1470,6 +1522,7 @@ static int ieee80211_change_station(struct wiphy *wiphy,
 					#endif
 				    struct station_parameters *params)
 {
+	ATBM_STA_OP_LOCALS
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct ieee80211_local *local = wiphy_priv(wiphy);
 	struct sta_info *sta;
@@ -2065,6 +2118,9 @@ int ieee80211_set_channel(struct wiphy *wiphy,
 }
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0))
 static int ieee80211_set_monitor_channel(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0))
+					 struct net_device *dev,
+#endif
 					 struct cfg80211_chan_def *chandef)
 {
 	 enum nl80211_channel_type chtype;
@@ -2513,6 +2569,9 @@ static int ieee80211_leave_ibss(struct wiphy *wiphy, struct net_device *dev)
 static int ieee80211_set_wiphy_params(struct wiphy *wiphy,
 		#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 0, 0))
 		struct net_device *dev, 
+		#endif
+		#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0))
+		int radio_idx,
 		#endif
 		u32 changed)
 {
@@ -3047,7 +3106,11 @@ static int ieee80211_start_roc_work(struct ieee80211_local *local,
 	 * or the SKB (for mgmt TX)
 	 */
 	if (!txskb) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,3,0))
+		roc->cookie = *cookie;
+#else
 		roc->cookie = ieee80211_mgmt_tx_cookie(local);
+#endif
 		*cookie = roc->cookie;
 	} else {
 		*cookie = (unsigned long)txskb;
@@ -3312,8 +3375,17 @@ static int ieee80211_remain_on_channel(struct wiphy *wiphy,
 				       enum nl80211_channel_type channel_type,
 				       #endif
 				       unsigned int duration,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,3,0))
+				       u64 cfg_cookie, const u8 *rx_addr)
+#else
 				       u64 *cookie)
+#endif
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,3,0))
+	/* cfg80211 assigns the cookie now; start_roc_work takes it over */
+	u64 cookie_val = cfg_cookie;
+	u64 *cookie = &cookie_val;
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,6,0))
 	struct net_device *dev = wdev_to_ndev(wdev);
 #endif
@@ -3466,8 +3538,17 @@ static int ieee80211_mgmt_tx(struct wiphy *wiphy,
 #else
 			struct cfg80211_mgmt_tx_params *params,
 #endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,3,0))
+			u64 cfg_cookie)
+#else
 			u64 *cookie)
+#endif
 {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7,3,0))
+	/* frames still report the skb cookie in their tx status */
+	u64 cookie_val = cfg_cookie;
+	u64 *cookie = &cookie_val;
+#endif
 	#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,6,0))
 	struct net_device *dev = wdev_to_ndev(wdev);
 	#endif

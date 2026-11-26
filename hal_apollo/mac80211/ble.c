@@ -1232,7 +1232,12 @@ err:
 	return -1;
 }
 
+/* 6.11 made the platform remove callback return void */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 11, 0))
+static void atbm_ble_platform_remove(struct platform_device *pdev)
+#else
 static int atbm_ble_platform_remove(struct platform_device *pdev)
+#endif
 {
 	struct ieee80211_ble_cdev *ble_cdev = dev_get_drvdata(&pdev->dev);
 
@@ -1255,7 +1260,9 @@ static int atbm_ble_platform_remove(struct platform_device *pdev)
 	dev_set_drvdata(&pdev->dev,NULL);
 	atbm_printk_always("ble_platform_remove(%p)\n",ble_cdev);
 	atbm_kfree(ble_cdev);
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0))
 	return 0;
+#endif
 }
 
 static struct platform_driver atbm_ble_platform_driver = {
@@ -1473,7 +1480,11 @@ int  ieee80211_ble_platform_init(void)
 		goto error_region;
 	}
 	
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0))
+	ble_class = class_create("atbm_ioctl_class");
+#else
 	ble_class = class_create(THIS_MODULE, "atbm_ioctl_class");
+#endif
 
 	if(ble_class == NULL){
 		ret = -1;

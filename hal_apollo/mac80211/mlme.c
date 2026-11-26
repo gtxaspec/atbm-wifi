@@ -25,7 +25,11 @@
 #include <linux/slab.h>
 #include <linux/export.h>
 #include <net/atbm_mac80211.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #include <net/sch_generic.h>
 #include <linux/kthread.h>
 
@@ -4032,6 +4036,19 @@ static void ieee80211_mgd_assoc_rx_resp(struct ieee80211_work* wk,struct atbm_ie
 	atbm_wdev_lock(wdev);
 	cfg80211_rx_assoc_resp(wk->sdata->dev,wk->assoc.bss,(u8*)mgmt,len);
 	atbm_wdev_unlock(wdev);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(6,0,0))
+	{
+		struct cfg80211_rx_assoc_resp_data resp = {
+			.buf = (u8 *)mgmt,
+			.len = len,
+			.uapsd_queues = -1,
+		};
+
+		resp.links[0].bss = wk->assoc.bss;
+		atbm_wdev_lock(wdev);
+		cfg80211_rx_assoc_resp(wk->sdata->dev, &resp);
+		atbm_wdev_unlock(wdev);
+	}
 #elif (LINUX_VERSION_CODE > KERNEL_VERSION(5,0,0))
 	atbm_wdev_lock(wdev);
 	cfg80211_rx_assoc_resp(wk->sdata->dev,wk->assoc.bss,(u8*)mgmt,len, -1, NULL, 0);
@@ -4050,9 +4067,20 @@ static void ieee80211_mgd_assoc_timeout(struct ieee80211_work* wk)
 	cfg80211_send_assoc_timeout(wk->sdata->dev, wk->filter_bssid);
 #else
 	struct wireless_dev *wdev = wk->sdata->dev->ieee80211_ptr;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,0,0))
+	struct cfg80211_assoc_failure failure = {
+		.bss[0] = wk->assoc.bss,
+		.timeout = true,
+	};
+
+	atbm_wdev_lock(wdev);
+	cfg80211_assoc_failure(wk->sdata->dev, &failure);
+	atbm_wdev_unlock(wdev);
+#else
 	atbm_wdev_lock(wdev);
 	cfg80211_assoc_timeout(wk->sdata->dev,wk->assoc.bss/*wk->filter_bssid*/);
 	atbm_wdev_unlock(wdev);
+#endif
 #endif
 }
 
@@ -4849,6 +4877,19 @@ int ieee80211_mgd_disassoc(struct ieee80211_sub_if_data *sdata,
 	 * to cfg80211 while that's in a locked section already
 	 * trying to tell us that the user wants to disconnect.
 	 */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,0,0))
+	/* 6.0 names the AP by address instead of by its BSS */
+	if (!ifmgd->associated ||
+	    !ether_addr_equal(ifmgd->associated->bssid, req->ap_addr)) {
+		mutex_unlock(&ifmgd->mtx);
+		return -ENOLINK;
+	}
+
+	atbm_printk_mgmt( "%s: disassociating from %pM by local choice (reason=%d)\n",
+	       sdata->name, req->ap_addr, req->reason_code);
+
+	memcpy(bssid, req->ap_addr, ETH_ALEN);
+#else
 	if (ifmgd->associated != req->bss) {
 		mutex_unlock(&ifmgd->mtx);
 		return -ENOLINK;
@@ -4858,13 +4899,20 @@ int ieee80211_mgd_disassoc(struct ieee80211_sub_if_data *sdata,
 	       sdata->name, req->bss->bssid, req->reason_code);
 
 	memcpy(bssid, req->bss->bssid, ETH_ALEN);
+#endif
 	ieee80211_set_disassoc(sdata, false, true);
 
 	mutex_unlock(&ifmgd->mtx);
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,0,0))
+	ieee80211_send_deauth_disassoc(sdata, bssid,
+			IEEE80211_STYPE_DISASSOC, req->reason_code,
+			cookie, !req->local_state_change);
+#else
 	ieee80211_send_deauth_disassoc(sdata, req->bss->bssid,
 			IEEE80211_STYPE_DISASSOC, req->reason_code,
 			cookie, !req->local_state_change);
+#endif
 	sta_info_flush(sdata->local, sdata);
 
 	ieee80211_work_purge(sdata,bssid,IEEE80211_WORK_MAX,false);

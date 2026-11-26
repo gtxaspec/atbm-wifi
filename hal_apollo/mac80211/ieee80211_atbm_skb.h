@@ -235,7 +235,7 @@ extern void ieee80211_atbm_skb_orphan(struct sk_buff *skb,const char *func);
 		do {																\
 			struct ethhdr _eth;												\
 			if(atbm_ieee80211_data_to_8023_exthdr(_skb,&_eth,_addr,_iftype) == 0)	\
-				ieee80211_amsdu_to_8023s(_skb, _list,_addr,_iftype,_extra_headroom,NULL,NULL);	\
+				ieee80211_amsdu_to_8023s(_skb, _list,_addr,_iftype,_extra_headroom,NULL,NULL ATBM_AMSDU_MESH_CONTROL);	\
 			else	\
 				atbm_dev_kfree_skb(_skb);	\
 		}while(0)
@@ -245,7 +245,7 @@ extern void ieee80211_atbm_skb_orphan(struct sk_buff *skb,const char *func);
 		do {																\
 			struct ethhdr _eth; 											\
 			if(ieee80211_data_to_8023_exthdr(_skb,&_eth,_addr,_iftype,0,true) == 0) \
-				ieee80211_amsdu_to_8023s(_skb, _list,_addr,_iftype,_extra_headroom,NULL,NULL);	\
+				ieee80211_amsdu_to_8023s(_skb, _list,_addr,_iftype,_extra_headroom,NULL,NULL ATBM_AMSDU_MESH_CONTROL);	\
 			else	\
 				atbm_dev_kfree_skb(_skb);	\
 		}while(0)

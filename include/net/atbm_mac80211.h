@@ -19,13 +19,22 @@
 #include <linux/device.h>
 #include <linux/ieee80211.h>
 #include <net/cfg80211.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 #include <linux/hash.h>
 #include <linux/module.h>
 #include <net/ieee80211_radiotap.h>
 #include <linux/platform_device.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0))
 #include <uapi/linux/sched/types.h>
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 1, 0))
+/* 7.1 made it take the field name; the driver means up to and including the category */
+#undef IEEE80211_MIN_ACTION_SIZE
+#define IEEE80211_MIN_ACTION_SIZE offsetofend(struct ieee80211_mgmt, u.action.category)
 #endif
 
 #ifdef CONFIG_ATBM_SELF_WORKQUEUE
@@ -4842,6 +4851,18 @@ ieee80211_vif_type_p2p(struct ieee80211_vif *vif)
 {
 	return ieee80211_iftype_p2p(vif->type, vif->p2p);
 }
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,7,0))
+/* 6.7 dropped wdev->mtx: cfg80211 serialises MLME state on the wiphy mutex */
+static inline void atbm_wdev_lock(struct wireless_dev *wdev)
+{
+	wiphy_lock(wdev->wiphy);
+}
+
+static inline void atbm_wdev_unlock(struct wireless_dev *wdev)
+{
+	wiphy_unlock(wdev->wiphy);
+}
+#else
 static inline void atbm_wdev_lock(struct wireless_dev *wdev)
 	__acquires(wdev)
 {
@@ -4855,6 +4876,7 @@ static inline void atbm_wdev_unlock(struct wireless_dev *wdev)
 	__release(wdev->mtx);
 	mutex_unlock(&wdev->mtx);
 }
+#endif
 #ifdef CONFIG_ATBM_MAC80211_NO_USE
 void ieee80211_enable_rssi_reports(struct ieee80211_vif *vif,
 				   int rssi_min_thold,
