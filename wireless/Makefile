@@ -5,7 +5,8 @@ ifneq ($(ATBM_BUILD_IN_KERNEL),y)
 endif
 
 
-k-dir:=$(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+# 6.13+ hands external modules a src relative to the module dir, not to srctree
+k-dir:=$(if $(filter /%,$(src)),$(src),$(if $(wildcard $(srctree)/$(src)/../include/linux/compat-2.6.h),$(srctree)/$(src),$(abspath $(src))))
 NOSTDINC_FLAGS := -I$(k-dir)/../include/ \
 	-include $(k-dir)/../include/linux/compat-2.6.h \
 	-DCOMPAT_STATIC 
