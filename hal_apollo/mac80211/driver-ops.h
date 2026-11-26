@@ -141,7 +141,7 @@ static inline u64 drv_prepare_multicast(struct ieee80211_local *local,
 	u64 ret = 0;
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,35))
-	trace_drv_prepare_multicast(local, sdata, mc_list->count);
+	trace_drv_prepare_multicast(local, sdata, netdev_hw_addr_list_count(mc_list));
 #else
 	trace_drv_prepare_multicast(local, sdata, mc_count);
 #endif

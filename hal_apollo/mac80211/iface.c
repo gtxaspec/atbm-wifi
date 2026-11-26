@@ -219,7 +219,11 @@ static void ieee80211_sdata_gro_setup(struct ieee80211_sub_if_data *sdata)
 	if(sdata->vif.type == NL80211_IFTYPE_AP || sdata->vif.type == NL80211_IFTYPE_STATION){
 		ndev->hw_features |= NETIF_F_GRO | NETIF_F_RXCSUM;
 		ndev->features    |= NETIF_F_GRO | NETIF_F_RXCSUM;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,1,0))
+		netif_napi_add_weight(ndev,&sdata->napi_rx,ieee80211_rx_napi_poll,64);
+#else
 		netif_napi_add(ndev,&sdata->napi_rx,ieee80211_rx_napi_poll,64);
+#endif
 		sdata->napi_enable = true;
 	}
 }
@@ -672,9 +676,13 @@ static int ieee80211_do_open(struct net_device *dev, bool coming_up)
 	 * this interface, if it has the special null one.
 	 */
 	if (is_zero_ether_addr(dev->dev_addr)) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
+		dev_addr_set(dev, local->hw.wiphy->perm_addr);
+#else
 		memcpy(dev->dev_addr,
 		       local->hw.wiphy->perm_addr,
 		       ETH_ALEN);
+#endif
 		memcpy(dev->perm_addr, dev->dev_addr, ETH_ALEN);
 
 		if (!is_valid_ether_addr(dev->dev_addr)) {
@@ -1809,7 +1817,11 @@ ieee80211_netdev_cmd_handle ieee80211_netdev_cmd_handle_buff[]={
 #endif
 };
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0))
+int ieee80211_netdev_ioctrl(struct net_device *dev, struct ifreq *rq, void __user *data, int cmd)
+#else
 int ieee80211_netdev_ioctrl(struct net_device *dev, struct ifreq *rq, int cmd)
+#endif
 {	
 	int ret = 0,cmd_value=0,i = 0;
 	ieee80211_netdev_cmd_handle call_func = NULL;
@@ -1879,7 +1891,12 @@ static const struct net_device_ops ieee80211_dataif_ops = {
 #endif
 	.ndo_select_queue	= ieee80211_netdev_select_queue,
 #if defined(CONFIG_ATBM_IOCTRL)
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0))
+	/* 5.15 hands SIOCDEVPRIVATE to its own hook */
+	.ndo_siocdevprivate = ieee80211_netdev_ioctrl,
+#else
 	.ndo_do_ioctl = ieee80211_netdev_ioctrl,
+#endif
 #endif
 #ifdef CONFIG_ATBM_SUPPORT_NET_TIMEOUT
 	.ndo_tx_timeout = ieee80211_tx_timeout,
@@ -1959,7 +1976,11 @@ static const struct net_device_ops ieee80211_monitorif_ops = {
 	.ndo_set_mac_address 	= eth_mac_addr,
 	.ndo_select_queue	= ieee80211_monitor_select_queue,
 #if defined(CONFIG_ATBM_IOCTRL)
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0))
+	.ndo_siocdevprivate = ieee80211_netdev_ioctrl,
+#else
 	.ndo_do_ioctl = ieee80211_netdev_ioctrl,
+#endif
 #endif
 };
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0))
@@ -2990,7 +3011,11 @@ int ieee80211_if_add(struct ieee80211_local *local, const char *name,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
 	eth_hw_addr_set(ndev, ndev->perm_addr);
 #else
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0))
+	dev_addr_set(ndev, ndev->perm_addr);
+#else
 	memcpy(ndev->dev_addr, ndev->perm_addr, ETH_ALEN);
+#endif
 #endif
 	SET_NETDEV_DEV(ndev, wiphy_dev(local->hw.wiphy));
 
