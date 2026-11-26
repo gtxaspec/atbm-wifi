@@ -3,7 +3,8 @@
 ############################################################################
 -include $(PWD)/.config
 
-k-dir:=$(if $(filter /%,$(src)),$(src),$(srctree)/$(src))
+# 6.13+ hands external modules a src relative to the module dir, not to srctree
+k-dir:=$(if $(filter /%,$(src)),$(src),$(if $(wildcard $(srctree)/$(src)/include/linux/compat-2.6.h),$(srctree)/$(src),$(abspath $(src))))
 NOSTDINC_FLAGS := -I$(k-dir)/include/ \
 	-include $(k-dir)/include/linux/compat-2.6.h \
 	-DCOMPAT_STATIC 
@@ -58,7 +59,7 @@ SDIO_HOST      ?= $(CONFIG_ATBM_SDIO_MMCx_WIFI6)
 IF1NAME        ?= $(CONFIG_ATBM_WIFIIF1_NAME_WIFI6)
 IF2NAME        ?= $(CONFIG_ATBM_WIFIIF2_NAME_WIFI6)
 FW             ?= $(CONFIG_ATBM_FW_NAME_WIFI6)
-MODULES_NAME   ?= $(CONFIG_ATBM_MODULE_NAME_WIFI6)
+MODULES_NAME   ?= $(patsubst "%",%,$(CONFIG_ATBM_MODULE_NAME_WIFI6))
 USBVID		   ?= $(CONFIG_ATBM_USB_VID_WIFI6)
 USBPID		   ?= $(CONFIG_ATBM_USB_PID_WIFI6)
 MODDRVNAME	   ?= $(CONFIG_ATBM_MODULE_DRIVER_NAME_WIFI6)
