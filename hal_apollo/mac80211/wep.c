@@ -18,11 +18,64 @@
 #include <linux/mm.h>
 #include <linux/scatterlist.h>
 #include <linux/slab.h>
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,12,0))
+#include <linux/unaligned.h>
+#else
 #include <asm/unaligned.h>
+#endif
 
 #include <net/atbm_mac80211.h>
 #include "ieee80211_i.h"
 #include "wep.h"
+
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 4, 0)) && !IS_REACHABLE(CONFIG_CRYPTO_LIB_ARC4)
+/*
+ * The kernel builds its arc4 library only for users that select it, the
+ * kernel's own mac80211 among them; without that, carry a local RC4.
+ */
+static int atbm_arc4_setkey(struct arc4_ctx *ctx, const u8 *in_key,
+			    unsigned int key_len)
+{
+	u32 i, j = 0, k = 0;
+
+	for (i = 0; i < 256; i++)
+		ctx->S[i] = i;
+	for (i = 0; i < 256; i++) {
+		u32 a = ctx->S[i];
+
+		j = (j + in_key[k] + a) & 0xff;
+		ctx->S[i] = ctx->S[j];
+		ctx->S[j] = a;
+		if (++k >= key_len)
+			k = 0;
+	}
+	ctx->x = 0;
+	ctx->y = 0;
+	return 0;
+}
+
+static void atbm_arc4_crypt(struct arc4_ctx *ctx, u8 *out, const u8 *in,
+			    unsigned int len)
+{
+	u32 i = ctx->x, j = ctx->y;
+
+	while (len--) {
+		u32 a, b;
+
+		i = (i + 1) & 0xff;
+		a = ctx->S[i];
+		j = (j + a) & 0xff;
+		b = ctx->S[j];
+		ctx->S[i] = b;
+		ctx->S[j] = a;
+		*out++ = *in++ ^ ctx->S[(a + b) & 0xff];
+	}
+	ctx->x = i;
+	ctx->y = j;
+}
+#define arc4_setkey atbm_arc4_setkey
+#define arc4_crypt atbm_arc4_crypt
+#endif
 
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 4, 0))
 int ieee80211_wep_init(struct ieee80211_local *local)
