@@ -48,6 +48,23 @@ module_param(fw, charp, 0644);
 MODULE_PARM_DESC(fw, "Override platform_data firmware file");
 #endif
 #pragma message(FIRMWARE_DEFAULT_PATH)
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5,0,0))
+/*
+ * request_firmware() names are relative to the firmware search path, which
+ * newer kernels prepend even to an absolute name; the configs carry
+ * /lib/firmware/<name>.
+ */
+static inline const char *atbm_fw_name(const char *path)
+{
+	static const char prefix[] = "/lib/firmware/";
+
+	if (path && !strncmp(path, prefix, sizeof(prefix) - 1))
+		return path + sizeof(prefix) - 1;
+	return path;
+}
+#else
+#define atbm_fw_name(path) (path)
+#endif
 
 
 
@@ -541,7 +558,7 @@ int atbm_cache_fw_before_suspend(struct device	 *pdev)
 		goto error2;
 	}
 	
-	ret = request_firmware(&firmware, fw_path, pdev);
+	ret = request_firmware(&firmware, atbm_fw_name(fw_path), pdev);
 	if(ret){
 		atbm_printk_err("request_firmware err\n");
 		goto error2;
@@ -696,7 +713,7 @@ loadfw:
 	{
 #ifdef USED_FW_FILE
 	    atbm_dbg(ATBM_APOLLO_DBG_MSG,"%s:FW FILE = %s\n",__func__,fw_path);
-		ret = request_firmware(&firmware, fw_path, priv->pdev);
+		ret = request_firmware(&firmware, atbm_fw_name(fw_path), priv->pdev);
 		if (ret) {
 			atbm_dbg(ATBM_APOLLO_DBG_ERROR,
 				"%s: can't load firmware file %s.\n",
