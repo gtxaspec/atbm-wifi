@@ -165,7 +165,7 @@ exit:
 	return token;
 }
 
-static void ieee80211_tx_ba_free_hw_token(struct ieee80211_local *local,int token)
+void ieee80211_tx_ba_free_hw_token(struct ieee80211_local *local,int token)
 {
 	spin_lock_bh(&local->aggr_lock);
 
@@ -173,7 +173,7 @@ static void ieee80211_tx_ba_free_hw_token(struct ieee80211_local *local,int toke
 		goto exit;
 	}
 	
-	if(token > local->hw.max_hw_support_tx_aggs || token < 0){
+	if(token >= local->hw.max_hw_support_tx_aggs || token < 0){
 		goto exit;
 	}
 
@@ -181,6 +181,39 @@ static void ieee80211_tx_ba_free_hw_token(struct ieee80211_local *local,int toke
 exit:
 	spin_unlock_bh(&local->aggr_lock);
 }
+
+#ifdef CONFIG_ATBM_DRIVER_PROCESS_BA
+/*
+ * Release a TX BA session that was requested but never moved out of
+ * tid_start_tx[] by ieee80211_ba_session_work() (for example because the
+ * work was cancelled on teardown). Its hardware aggregation token belongs
+ * to the device, not the station, so it must be freed here or it is lost
+ * until the module is reloaded.
+ */
+void ieee80211_free_pending_tx_ba_session(struct sta_info *sta, int tid)
+{
+	struct ieee80211_local *local = sta->local;
+	struct tid_ampdu_tx *tid_tx;
+
+	mutex_lock(&sta->ampdu_mlme.mtx);
+	spin_lock_bh(&sta->lock);
+
+	tid_tx = sta->ampdu_mlme.tid_start_tx[tid];
+	if (tid_tx) {
+		sta->ampdu_mlme.tid_start_tx[tid] = NULL;
+		ieee80211_tx_ba_free_hw_token(local, tid_tx->hw_token);
+	}
+
+	spin_unlock_bh(&sta->lock);
+	mutex_unlock(&sta->ampdu_mlme.mtx);
+
+	if (!tid_tx)
+		return;
+
+	atbm_skb_queue_purge(&tid_tx->pending);
+	atbm_kfree(tid_tx);
+}
+#endif
 
 static int ieee80211_tx_ba_session_limit(struct sta_info *sta, int tid)
 {

@@ -430,6 +430,8 @@ static inline int test_and_clear_sta_flag(struct sta_info *sta,
 #ifdef CONFIG_ATBM_DRIVER_PROCESS_BA
 void ieee80211_assign_tid_tx(struct sta_info *sta, int tid,
 			     struct tid_ampdu_tx *tid_tx);
+void ieee80211_tx_ba_free_hw_token(struct ieee80211_local *local, int token);
+void ieee80211_free_pending_tx_ba_session(struct sta_info *sta, int tid);
 
 static inline struct tid_ampdu_tx *
 rcu_dereference_protected_tid_tx(struct sta_info *sta, int tid)
