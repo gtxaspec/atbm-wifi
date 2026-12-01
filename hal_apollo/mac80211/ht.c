@@ -147,6 +147,7 @@ void ieee80211_sta_tear_down_BA_sessions(struct sta_info *sta, bool tx)
 
 	for (i = 0; i <  STA_TID_NUM; i++) {
 #ifdef CONFIG_ATBM_DRIVER_PROCESS_BA
+		ieee80211_free_pending_tx_ba_session(sta, i);
 		__ieee80211_stop_tx_ba_session(sta, i, WLAN_BACK_INITIATOR, tx);
 #endif
 		__ieee80211_stop_rx_ba_session(sta, i, WLAN_BACK_RECIPIENT,
@@ -195,9 +196,10 @@ void ieee80211_ba_session_work(struct atbm_work_struct *work)
 
 			sta->ampdu_mlme.tid_start_tx[tid] = NULL;
 			/* could there be a race? */
-			if (sta->ampdu_mlme.tid_tx[tid])
+			if (sta->ampdu_mlme.tid_tx[tid]) {
+				ieee80211_tx_ba_free_hw_token(sta->local, tid_tx->hw_token);
 				atbm_kfree(tid_tx);
-			else
+			} else
 				ieee80211_assign_tid_tx(sta, tid, tid_tx);
 			spin_unlock_bh(&sta->lock);
 
