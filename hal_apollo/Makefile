@@ -20,7 +20,7 @@
         -include $(shell pwd)/../include/linux/compat-2.6.h \
         -DCOMPAT_STATIC
 
-ATBM_BUILD_TIME = $(shell date "+%Y-%m-%d_%H:%M:%S")
+ATBM_BUILD_TIME ?= $(shell date "+%Y-%m-%d_%H:%M:%S")
 ccflags-y += -DCONFIG_ATBM_BUILD_TIME=\"$(ATBM_BUILD_TIME)\"
 ##指定配置文件路径，当配置文件存在时使用配置文件中的dcxo值不使用efuse中的dcxo，配置文件中的delta_gain为修正值，如果文件不存在则直接使用efuse中的数据
 
