@@ -3533,7 +3533,6 @@ static void atbm_usb_station_diconnect_sync(struct atbm_common *hw_priv,
 sync_end:
 	return;
 }
-#ifdef ANDROID											
 static void atbm_usb_reboot_sync(void)
 {
 	atbm_usb_module_lock();
@@ -3541,6 +3540,31 @@ static void atbm_usb_reboot_sync(void)
 	atbm_usb_fw_sync(atbm_hw_priv_dereference(),atbm_usb_dvobj_dereference());
 	atbm_usb_module_unlock();
 }
+
+/*
+ * Runs from device_shutdown() on reboot and poweroff, with no rmmod before it.
+ * Stop the firmware and tear the interface down as rmmod does, otherwise the
+ * chip keeps running with URBs in flight across the restart.
+ */
+static void atbm_usb_disconnect(struct usb_interface *intf);
+static void atbm_usb_shutdown(struct usb_interface *intf)
+{
+	if (!usb_get_intfdata(intf))
+		return;
+
+	atomic_set(&g_wtd.wtd_term, 1);
+	atomic_set(&g_wtd.wtd_run, 0);
+	atbm_usb_reboot_sync();
+	atbm_usb_disconnect(intf);
+}
+
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6,11,0))
+static void atbm_usb_shutdown_dev(struct device *dev)
+{
+	atbm_usb_shutdown(to_usb_interface(dev));
+}
+#endif
+#ifdef ANDROID
 static int atbm_reboot_notifier(struct notifier_block *nb,
 				unsigned long action, void *unused)
 {
@@ -4344,6 +4368,9 @@ static struct usb_driver apollod_driver = {
 	.id_table	= atbm_usb_ids,
 	.probe		= atbm_usb_probe,
 	.disconnect	= atbm_usb_disconnect,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6,11,0))
+	.shutdown	= atbm_usb_shutdown,
+#endif
 #ifdef CONFIG_PM
 	.suspend	= atbm_usb_suspend,
 	.resume		= atbm_usb_resume,
@@ -4397,7 +4424,11 @@ static int atbm_usb_register(void)
 	int ret = 0;
 	
 	kref_init(&driver_ref->ref);
-	
+
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6,11,0))
+	/* usb_driver has no .shutdown yet: hook the driver core's one, usbcore leaves it alone */
+	apollod_driver.drvwrap.driver.shutdown = atbm_usb_shutdown_dev;
+#endif
 	ret = usb_register(&apollod_driver);
 
 	driver_ref->atbm_driver = ret?NULL:&apollod_driver;
