@@ -160,7 +160,6 @@ enum sdio_encap_state
 #define SDIO_SCATTERLIST_CAP			(16)
 #define SDIO_SG_CAP						(20)
 #define SDIO_SCATTERLIST_CACHE_SIZE		(24*1024)
-#define SDIO_CACHE_SIZE					(SDIO_SCATTERLIST_CACHE_SIZE * SDIO_SCATTERLIST_CAP)
 
 struct sdio_scatterlist
 {
@@ -173,11 +172,6 @@ struct sdio_scatterlist
 	int sg_out;
 	char *cache;
 	struct list_head head;
-};
-struct sdio_cache
-{
-	char *cache;
-	int cache_size;
 };
 #endif
 struct sbus_priv {
@@ -199,7 +193,6 @@ struct sbus_priv {
 	struct list_head	sgs_free;
 	struct list_head	sgs_pending;
 	struct sdio_scatterlist *sgs_poll;
-	struct sdio_cache cache;
 	spinlock_t xmit_path_lock;
 	bool   flushing_sg;
 	enum sdio_encap_state encap_state;
@@ -1225,23 +1218,31 @@ static int atbm_sdio_xmit_init(struct sbus_priv *self)
 	if (!self->sgs_poll)
 		return -ENOMEM;
 
-	self->cache.cache = atbm_kzalloc(SDIO_CACHE_SIZE,GFP_KERNEL);
-	
-	if(!self->cache.cache){
-		return -ENOMEM;
-	}
-	
-	self->cache.cache_size = SDIO_CACHE_SIZE;
-	
+	/*
+	 * Each scatterlist is filled and sent from its own cache alone, so
+	 * allocate the caches one by one: a single 16 x 24 KiB block is an
+	 * order-7 allocation, which a 64 MB SoC with a fragmented page cache
+	 * cannot always satisfy at probe or at a firmware restart.
+	 */
 	for (i = 0; i < SDIO_SCATTERLIST_CAP; ++i){
+		self->sgs_poll[i].cache = atbm_kzalloc(SDIO_SCATTERLIST_CACHE_SIZE,GFP_KERNEL);
+		if (!self->sgs_poll[i].cache)
+			goto err_cache;
 		list_add_tail(&self->sgs_poll[i].head, &self->sgs_free);
-		self->sgs_poll[i].cache = self->cache.cache + i*SDIO_SCATTERLIST_CACHE_SIZE;
-	}	
+	}
 
 	spin_lock_bh(&self->xmit_path_lock);
 	encap_state_reset(self);
 	spin_unlock_bh(&self->xmit_path_lock);
 	return 0;
+
+err_cache:
+	INIT_LIST_HEAD(&self->sgs_free);
+	while (--i >= 0)
+		atbm_kfree(self->sgs_poll[i].cache);
+	atbm_kfree(self->sgs_poll);
+	self->sgs_poll = NULL;
+	return -ENOMEM;
 }
 static int atbm_sdio_xmit_deinit(struct sbus_priv *self)
 {
@@ -1273,13 +1274,12 @@ static int atbm_sdio_xmit_deinit(struct sbus_priv *self)
 
 	
 	if(self->sgs_poll){
+		int i;
+
+		for (i = 0; i < SDIO_SCATTERLIST_CAP; ++i)
+			atbm_kfree(self->sgs_poll[i].cache);
 		atbm_kfree(self->sgs_poll);
 		self->sgs_poll = NULL;
-	}
-
-	if(self->cache.cache){
-		atbm_kfree(self->cache.cache);
-		self->cache.cache = NULL;
 	}
 	return 0;
 }
